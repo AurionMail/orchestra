@@ -1,0 +1,137 @@
+name: Build and Attach Dev Orchestrator Release Asset
+
+on:
+  push:
+    branches:
+      - dev
+  schedule:
+    - cron: '0 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  build-and-upload:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.23'
+
+      # ------------------------------------------------------------------------
+      # 1. CREATE INTERNAL ASSETS STRUCTURE
+      # ------------------------------------------------------------------------
+      - name: Create internal assets structure
+        run: |
+          mkdir -p internal/assets/bridges
+          mkdir -p internal/assets/assets/apps/{sso,cryptpad,webmail}
+
+      # ------------------------------------------------------------------------
+      # 2. DOWNLOAD PORTABLE NODE.JS BINARY (ENCAPSULATED RUNTIME)
+      # ------------------------------------------------------------------------
+      - name: Download Portable Node.js Binary
+        run: |
+          NODE_VERSION="v22.12.0"
+          echo "Downloading Node.js $NODE_VERSION binary..."
+          curl -fL "https://nodejs.org/dist/${NODE_VERSION}/node-${NODE_VERSION}-linux-x64.tar.xz" -o node.tar.xz
+          tar -xJf node.tar.xz --strip-components=2 "node-${NODE_VERSION}-linux-x64/bin/node"
+          mv node internal/assets/assets/node
+          chmod +x internal/assets/assets/node
+          rm node.tar.xz
+
+      # ------------------------------------------------------------------------
+      # 3. DOWNLOAD THIRD-PARTY & GO BINARIES
+      # ------------------------------------------------------------------------
+      - name: Download Ory Hydra (latest release)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          HYDRA_TAG=$(gh release view --repo ory/hydra --json tagName -q .tagName)
+          HYDRA_VERSION="${HYDRA_TAG#v}"
+          echo "Downloading Hydra $HYDRA_TAG..."
+          curl -fL "https://github.com/ory/hydra/releases/download/${HYDRA_TAG}/hydra_${HYDRA_VERSION}-linux_64bit.tar.gz" -o hydra.tar.gz
+          tar -xzf hydra.tar.gz hydra
+          mv hydra internal/assets/assets/hydra
+          chmod +x internal/assets/assets/hydra
+          rm hydra.tar.gz
+
+      - name: Download Core API (dev)
+        run: |
+          echo "Downloading Core API (dev)..."
+          curl -fL "https://github.com/AurionMail/core-api/releases/download/dev/aurion-api.zip" -o api.zip
+          unzip -q api.zip -d temp_api
+          mv temp_api/aurion-api internal/assets/assets/core-api
+          chmod +x internal/assets/assets/core-api
+
+          mkdir -p internal/assets/assets/migrations
+          if [ -f temp_api/migrations/init.sql ]; then
+            cp temp_api/migrations/init.sql internal/assets/assets/migrations/init.sql
+          fi
+
+          rm -rf api.zip temp_api
+
+      # ------------------------------------------------------------------------
+      # 4. DOWNLOAD WEB APPS & BRIDGES
+      # ------------------------------------------------------------------------
+      - name: Download Bridges HTML Templates (dev)
+        run: |
+          echo "Downloading Bridges (dev)..."
+          curl -fL "https://github.com/AurionMail/bridges/archive/refs/tags/dev.zip" -o bridges.zip
+          unzip -q -j bridges.zip -d internal/assets/bridges
+          rm bridges.zip
+
+      - name: Download SSO Bundle (dev)
+        run: |
+          echo "Downloading SSO (dev)..."
+          curl -fL "https://github.com/AurionMail/sso/releases/download/dev/aurion-sso.zip" -o sso.zip
+          unzip -q sso.zip -d internal/assets/assets/apps/sso
+          rm sso.zip
+
+      - name: Download CryptPad Bundle (dev from AurionMail/docs)
+        run: |
+          echo "Downloading CryptPad (dev) from AurionMail/docs..."
+          curl -fL "https://github.com/AurionMail/docs/releases/download/dev/cryptpad.zip" -o internal/assets/assets/apps/cryptpad.zip
+
+      - name: Download Webmail Standalone (latest from bulwarkmail/webmail/)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          WEBMAIL_TAG=$(gh release view --repo bulwarkmail/webmail --json tagName -q .tagName)
+          WEBMAIL_VERSION="${WEBMAIL_TAG#v}"
+          echo "Downloading Bulwark Webmail $WEBMAIL_TAG..."
+          curl -fL "https://github.com/bulwarkmail/webmail/releases/download/${WEBMAIL_TAG}/bulwark-standalone-${WEBMAIL_VERSION}-linux-amd64.tar.gz" -o webmail.tar.gz
+          tar -xzf webmail.tar.gz -C internal/assets/assets/apps/webmail --strip-components=1
+          rm webmail.tar.gz
+
+      # ------------------------------------------------------------------------
+      # 5. COMPILE ORCHESTRATOR EXECUTABLE AND UPLOAD TO DEV RELEASE
+      # ------------------------------------------------------------------------
+      - name: Build Orchestrator Executable
+        env:
+          CGO_ENABLED: "0"
+          GOOS: "linux"
+          GOARCH: "amd64"
+        run: |
+          go build -ldflags="-s -w" -o aurion-orchestrator ./cmd/orchestrator
+
+      - name: Compress Executable
+        run: |
+          zip aurion-orchestrator-linux-amd64.zip aurion-orchestrator
+
+      - name: Upload Binary to Dev Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: dev
+          name: dev
+          prerelease: true
+          make_latest: false
+          fail_on_unmatched_files: true
+          files: aurion-orchestrator-linux-amd64.zip
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
