@@ -12,12 +12,18 @@ permissions:
   contents: write
   packages: write
 
+concurrency:
+  group: dev-orchestrator-release
+  cancel-in-progress: true
+
 jobs:
   build-and-upload:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: dev
 
       - name: Set up Go
         uses: actions/setup-go@v5
@@ -93,21 +99,22 @@ jobs:
           unzip -q sso.zip -d internal/assets/assets/apps/sso
           rm sso.zip
 
-      - name: Download CryptPad Bundle (dev from AurionMail/docs)
+      - name: Download CryptPad Bundle (dev from AurionMail/docs release)
         run: |
           echo "Downloading CryptPad (dev) from AurionMail/docs..."
           curl -fL "https://github.com/AurionMail/docs/releases/download/dev/cryptpad.zip" -o internal/assets/assets/apps/cryptpad.zip
 
-      - name: Download Webmail Standalone (latest from bulwarkmail/webmail/)
+      - name: Download Webmail Standalone (latest from bulwarkmail/webmail release)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           WEBMAIL_TAG=$(gh release view --repo bulwarkmail/webmail --json tagName -q .tagName)
           WEBMAIL_VERSION="${WEBMAIL_TAG#v}"
           echo "Downloading Bulwark Webmail $WEBMAIL_TAG..."
-          curl -fL "https://github.com/bulwarkmail/webmail/releases/download/${WEBMAIL_TAG}/bulwark-standalone-${WEBMAIL_VERSION}-linux-amd64.tar.gz" -o webmail.tar.gz
-          tar -xzf webmail.tar.gz -C internal/assets/assets/apps/webmail --strip-components=1
-          rm webmail.tar.gz
+
+          mkdir -p temp_webmail internal/assets/assets/apps/webmail
+
+          curl -fL "https://github.com/bulwarkmail/webmail/releases/download/${WEBMAIL_TAG}/bulwark-standalone-${WEBMAIL_VERSION}-linux-amd64.tar.gz" -o internal/assets/assets/apps/webmail.tar.gz
 
       # ------------------------------------------------------------------------
       # 5. COMPILE ORCHESTRATOR EXECUTABLE AND UPLOAD TO DEV RELEASE
