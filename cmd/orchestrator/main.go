@@ -122,7 +122,7 @@ func main() {
 		{
 			Name:       "sso",
 			Executable: nodeBin,
-			Args:       []string{filepath.Join(appsDir, "sso", "lib", "app.js")},
+			Args:       []string{filepath.Join(appsDir, "sso", "server.js")},
 			WorkDir:    filepath.Join(appsDir, "sso"),
 			Env:        cfg.GetSSOEnv(),
 		},
