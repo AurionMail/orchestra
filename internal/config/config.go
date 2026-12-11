@@ -457,7 +457,6 @@ func (c *Config) GetWebmailEnv() map[string]string {
 }
 
 func (c *Config) GetAdminEnv() map[string]string {
-	cryptpadDir := filepath.Join(c.DataDir, "storage", "cryptpad")
 	domainParts := strings.Split(c.Domain, ".")
 	dcParts := make([]string, len(domainParts))
 	for i, part := range domainParts {
@@ -479,7 +478,7 @@ func (c *Config) GetAdminEnv() map[string]string {
 		"OIDC_REDIRECT_URI":   getOrDefault(c.Raw, "CAPITOL_OIDC_REDIRECT_URI", fmt.Sprintf("https://admin.%s/api/auth/callback", c.Domain)),
 		"OIDC_USERNAME_CLAIM": getOrDefault(c.Raw, "CAPITOL_OIDC_USERNAME_CLAIM", "sub"),
 		"APP_SESSION_SECRET":  getOrDefault(c.Raw, "CAPITOL_APP_SESSION_SECRET", "default_session_secret"), //mandatory
-		"CRYPTPAD_DATA_DIR":   filepath.Join(cryptpadDir, "cryptpad"),
+		"CRYPTPAD_DATA_DIR":   filepath.Join(c.DataDir, "storage", "cryptpad"),
 		"CRYPTPAD_DOMAIN":     fmt.Sprintf("pad.%s", c.Domain),
 		"WEBMAIL_DOMAIN":      fmt.Sprintf("web.%s", c.Domain),
 		"STALWART_JMAP_URL":   getOrDefault(c.Raw, "STALWART_URL", ""),
