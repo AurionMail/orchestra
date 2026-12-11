@@ -16,6 +16,7 @@ type Config struct {
 	Host              string // Orchestrator proxy host (defaults to 127.0.0.1)
 	SecretBulwarkSSO  string // Secret for BulwarkMail SSO integration
 	SecretCryptpadSSO string // Secret for CryptPad SSO integration
+	SecretCapitolSSO  string // Secret for Capitol Admin SSO integration
 
 	// Raw key-value store loaded from .env
 	Raw map[string]string
@@ -63,8 +64,8 @@ func Load(envPath string) (*Config, error) {
 		Host:              raw["ORCHESTRATOR_HOST"],
 		SecretBulwarkSSO:  raw["WEBMAIL_OAUTH_CLIENT_SECRET"],
 		SecretCryptpadSSO: raw["CRYPTPAD_OAUTH_CLIENT_SECRET"],
-
-		Raw: raw,
+		SecretCapitolSSO:  raw["CAPITOL_OAUTH_CLIENT_SECRET"],
+		Raw:               raw,
 	}
 
 	if cfg.Port == "" {
@@ -452,6 +453,39 @@ func (c *Config) GetWebmailEnv() map[string]string {
 		"OAUTH_CLIENT_ID":     getOrDefault(c.Raw, "WEBMAIL_OAUTH_CLIENT_ID", "stalwart"),
 		"OAUTH_CLIENT_SECRET": getOrDefault(c.Raw, "WEBMAIL_OAUTH_CLIENT_SECRET", ""),
 		"OAUTH_ISSUER_URL":    getOrDefault(c.Raw, "WEBMAIL_OAUTH_ISSUER_URL", fmt.Sprintf("https://oauth.%s", c.Domain)),
+	}
+}
+
+func (c *Config) GetAdminEnv() map[string]string {
+	cryptpadDir := filepath.Join(c.DataDir, "storage", "cryptpad")
+	domainParts := strings.Split(c.Domain, ".")
+	dcParts := make([]string, len(domainParts))
+	for i, part := range domainParts {
+		dcParts[i] = fmt.Sprintf("dc=%s", part)
+	}
+	defaultDnPattern := fmt.Sprintf("ou=people,%s", strings.Join(dcParts, ","))
+	defaultAdminDnPattern := fmt.Sprintf("uid=admin,ou=people,%s", strings.Join(dcParts, ","))
+	return map[string]string{
+		"PORT":                "4000",
+		"HOSTNAME":            "0.0.0.0",
+		"NODE_ENV":            "production",
+		"LDAP_URL":            getOrDefault(c.Raw, "LDAP_URL", "ldap://127.0.0.1:3890"),
+		"LDAP_USERS_DN":       getOrDefault(c.Raw, "LDAP_USER_DN_PATTERN", defaultDnPattern),
+		"LDAP_BIND_DN":        getOrDefault(c.Raw, "LDAP_ADMIN_BIND_DN", defaultAdminDnPattern),                       //mandatory
+		"LDAP_BIND_PASSWORD":  getOrDefault(c.Raw, "LDAP_ADMIN_BIND_PASSWORD", "set_LDAP_ADMIN_BIND_PASSWORD_please"), //mandatory
+		"OIDC_ISSUER":         getOrDefault(c.Raw, "CAPITOL_OIDC_ISSUER_URL", fmt.Sprintf("https://oauth.%s", c.Domain)),
+		"OIDC_CLIENT_ID":      getOrDefault(c.Raw, "CAPITOL_OIDC_CLIENT_ID", "aurion_capitol"),
+		"OIDC_CLIENT_SECRET":  getOrDefault(c.Raw, "CAPITOL_OAUTH_CLIENT_SECRET", ""), //mandatory
+		"OIDC_REDIRECT_URI":   getOrDefault(c.Raw, "CAPITOL_OIDC_REDIRECT_URI", fmt.Sprintf("https://admin.%s/api/auth/callback", c.Domain)),
+		"OIDC_USERNAME_CLAIM": getOrDefault(c.Raw, "CAPITOL_OIDC_USERNAME_CLAIM", "sub"),
+		"APP_SESSION_SECRET":  getOrDefault(c.Raw, "CAPITOL_APP_SESSION_SECRET", "default_session_secret"), //mandatory
+		"CRYPTPAD_DATA_DIR":   filepath.Join(cryptpadDir, "cryptpad"),
+		"CRYPTPAD_DOMAIN":     fmt.Sprintf("pad.%s", c.Domain),
+		"WEBMAIL_DOMAIN":      fmt.Sprintf("web.%s", c.Domain),
+		"STALWART_JMAP_URL":   getOrDefault(c.Raw, "STALWART_URL", ""),
+		"STALWART_JMAP_TOKEN": getOrDefault(c.Raw, "STALWART_JMAP_TOKEN", ""),
+		"INTERNAL_API_URL":    fmt.Sprintf("https://api.%s", c.Domain),
+		"INTERNAL_SECRET":     getOrDefault(c.Raw, "AURION_API_INTERNAL_SECRET", "default_internal_secret"),
 	}
 }
 

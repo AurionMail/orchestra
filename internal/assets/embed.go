@@ -26,9 +26,10 @@ var WebmailTar embed.FS
 // ├── core-api        <-- Core API Go binary
 // └── apps/
 //
-//	├── sso/             <-- Compiled Next.js / Node SSO bundle
-//	├── cryptpad/        <-- CryptPad application bundle
-//	└── webmail/         <-- BulwarkMail / Web app bundle
+//		├── sso/             <-- Compiled Next.js / Node SSO bundle
+//		├── cryptpad/        <-- CryptPad application bundle
+//		├── webmail/         <-- BulwarkMail / Web app bundle
+//	 └── capitol/          <-- Capitol application bundle
 //
 // Note: During local development, place a dummy file (e.g. assets/.gitkeep)
 // so the compiler does not fail if the assets directory is initially empty.
