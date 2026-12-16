@@ -444,7 +444,7 @@ func (c *Config) GetCoreAPIEnv() map[string]string {
 		"STALWART_JMAP_TOKEN": getOrDefault(c.Raw, "STALWART_JMAP_TOKEN", ""),
 		"CRYPTPAD_DATA_DIR":   filepath.Join(c.DataDir, "storage", "cryptpad"),
 		"MAIL_DOMAIN":         getOrDefault(c.Raw, "MAIL_DOMAIN", c.Domain),
-		"SESSION_TIME":        getOrDefault(c.Raw, "SESSION_TIME", "744"), //31 days
+		"SESSION_TIME":        c.SessionTime,
 	}
 }
 
