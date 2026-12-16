@@ -14,6 +14,7 @@ type Config struct {
 	DataDir           string
 	Port              string // Orchestrator proxy port (defaults to 8090)
 	Host              string // Orchestrator proxy host (defaults to 127.0.0.1)
+	SessionTime       string // TTL for authentication sessions (defaults to 24h)
 	SecretBulwarkSSO  string // Secret for BulwarkMail SSO integration
 	SecretCryptpadSSO string // Secret for CryptPad SSO integration
 	SecretCapitolSSO  string // Secret for Capitol Admin SSO integration
@@ -62,6 +63,7 @@ func Load(envPath string) (*Config, error) {
 		DataDir:           raw["DATA_DIR"],
 		Port:              raw["ORCHESTRATOR_PORT"],
 		Host:              raw["ORCHESTRATOR_HOST"],
+		SessionTime:       raw["SESSION_TIME"],
 		SecretBulwarkSSO:  raw["WEBMAIL_OAUTH_CLIENT_SECRET"],
 		SecretCryptpadSSO: raw["CRYPTPAD_OAUTH_CLIENT_SECRET"],
 		SecretCapitolSSO:  raw["CAPITOL_OAUTH_CLIENT_SECRET"],
@@ -76,6 +78,9 @@ func Load(envPath string) (*Config, error) {
 	}
 	if cfg.DataDir == "" {
 		cfg.DataDir = "./data"
+	}
+	if cfg.SessionTime == "" {
+		cfg.SessionTime = "744" // 31 days in hours
 	}
 
 	if err := cfg.Validate(); err != nil {
@@ -135,6 +140,7 @@ secrets:
 
 ttl:
   access_token: 60m
+  authentication_session: %sh
 
 oidc:
   subject_identifiers:
@@ -143,7 +149,7 @@ oidc:
       - public
     pairwise:
       salt: %s
-`, dsn, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, systemSecret, pairwiseSalt)
+`, dsn, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, systemSecret, c.SessionTime, pairwiseSalt)
 
 	return os.WriteFile(targetPath, []byte(content), 0644)
 }
@@ -438,6 +444,7 @@ func (c *Config) GetCoreAPIEnv() map[string]string {
 		"STALWART_JMAP_TOKEN": getOrDefault(c.Raw, "STALWART_JMAP_TOKEN", ""),
 		"CRYPTPAD_DATA_DIR":   filepath.Join(c.DataDir, "storage", "cryptpad"),
 		"MAIL_DOMAIN":         getOrDefault(c.Raw, "MAIL_DOMAIN", c.Domain),
+		"SESSION_TIME":        getOrDefault(c.Raw, "SESSION_TIME", "744"), //31 days
 	}
 }
 
