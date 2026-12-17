@@ -419,8 +419,8 @@ func (c *Config) GetCoreAPIEnv() map[string]string {
 			pgUser, pgPass, pgHost, pgPort, pgDB, pgSSL)
 	}
 
-	allowedOrigins := fmt.Sprintf("https://web.%s,https://pad.%s,https://sand.%s",
-		c.Domain, c.Domain, c.Domain)
+	allowedOrigins := fmt.Sprintf("https://web.%s,https://pad.%s,https://sand.%s,https://sso.%s",
+		c.Domain, c.Domain, c.Domain, c.Domain)
 
 	return map[string]string{
 		"PORT":                "8070",
