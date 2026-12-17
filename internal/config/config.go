@@ -119,6 +119,16 @@ func (c *Config) WriteHydraConfigFile(targetPath string) error {
 	systemSecret := getOrDefault(c.Raw, "HYDRA_SYSTEM_SECRET", "default_secret_change_me_in_prod")
 	pairwiseSalt := getOrDefault(c.Raw, "HYDRA_PAIRWISE_SALT", "default_salt_change_me_in_prod")
 
+	var logLevel string
+	var leakSensitiveValues string
+	if getOrDefault(c.Raw, "DEBUG", "false") == "true" {
+		logLevel = "info"
+		leakSensitiveValues = "true"
+	} else {
+		logLevel = "fatal"
+		leakSensitiveValues = "false"
+	}
+
 	content := fmt.Sprintf(`serve:
   cookies:
     same_site_mode: Lax
@@ -142,6 +152,10 @@ ttl:
   access_token: 60m
   authentication_session: %sh
 
+log:
+	level: %s
+	leak_sensitive_values: %s
+
 oidc:
   subject_identifiers:
     supported_types:
@@ -149,7 +163,7 @@ oidc:
       - public
     pairwise:
       salt: %s
-`, dsn, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, systemSecret, c.SessionTime, pairwiseSalt)
+`, dsn, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, c.Domain, systemSecret, c.SessionTime, logLevel, leakSensitiveValues, pairwiseSalt)
 
 	return os.WriteFile(targetPath, []byte(content), 0644)
 }
@@ -496,6 +510,7 @@ func (c *Config) GetAdminEnv() map[string]string {
 		"STALWART_JMAP_TOKEN": getOrDefault(c.Raw, "STALWART_JMAP_TOKEN", ""),
 		"INTERNAL_API_URL":    fmt.Sprintf("https://api.%s", c.Domain),
 		"INTERNAL_SECRET":     getOrDefault(c.Raw, "AURION_API_INTERNAL_SECRET", "default_internal_secret"),
+		"DEBUG":               getOrDefault(c.Raw, "DEBUG", "false"),
 	}
 }
 
