@@ -109,6 +109,9 @@ func main() {
 		if err := config.ConfigureHydraClients(hydraBin, cfg); err != nil {
 			log.Printf("[main] ERROR: Hydra configuration failed: %v", err)
 		}
+		if err := config.ConfigureHydraCapitolClient(hydraBin, cfg); err != nil {
+			log.Printf("[main] ERROR: Hydra Capitol client configuration failed: %v", err)
+		}
 	}()
 
 	otherServices := []runner.ServiceConfig{
@@ -139,6 +142,13 @@ func main() {
 			Args:       []string{filepath.Join(appsDir, "webmail", "server.js")},
 			WorkDir:    filepath.Join(appsDir, "webmail"),
 			Env:        cfg.GetWebmailEnv(),
+		},
+		{
+			Name:       "capitol",
+			Executable: nodeBin,
+			Args:       []string{filepath.Join(appsDir, "capitol", "server.js")},
+			WorkDir:    filepath.Join(appsDir, "capitol"),
+			Env:        cfg.GetAdminEnv(),
 		},
 	}
 

@@ -124,3 +124,67 @@ func ConfigureHydraClients(hydraBin string, cfg *Config) error {
 	log.Println("[hydra] OAuth2 clients configured successfully.")
 	return nil
 }
+
+func ConfigureHydraCapitolClient(hydraBin string, cfg *Config) error {
+	markerFile := filepath.Join(cfg.DataDir, ".hydra_capitol_configured")
+
+	if _, err := os.Stat(markerFile); err == nil {
+		return nil
+	}
+
+	log.Println("[hydra] First startup with Capitol detected: Waiting for Hydra Admin API to be ready...")
+
+	adminEndpoint := "http://127.0.0.1:4445"
+	readyURL := fmt.Sprintf("%s/health/ready", adminEndpoint)
+
+	httpClient := http.Client{Timeout: 2 * time.Second}
+	ready := false
+	for i := 0; i < 30; i++ {
+		resp, err := httpClient.Get(readyURL)
+		if err == nil && resp.StatusCode == http.StatusOK {
+			resp.Body.Close()
+			ready = true
+			break
+		}
+		if resp != nil {
+			resp.Body.Close()
+		}
+		time.Sleep(1 * time.Second)
+	}
+
+	if !ready {
+		return fmt.Errorf("hydra admin API was not ready within timeout")
+	}
+
+	log.Println("[hydra] Admin API is up. Configuring OAuth2 clients...")
+
+	capitolRedirect := fmt.Sprintf("https://admin.%s/api/auth/callback", cfg.Domain)
+
+	cmdCapitol := exec.Command(hydraBin, "create", "oauth2-client",
+		"--endpoint", adminEndpoint,
+		"--id", "aurion_capitol",
+		"--name", "Aurion Capitol",
+		"--secret", cfg.SecretCapitolSSO,
+		"--access-token-strategy", "jwt",
+		"--audience", "stalwart",
+		"--grant-type", "authorization_code,refresh_token",
+		"--response-type", "code",
+		"--scope", "openid,profile,email,offline_access",
+		"--redirect-uri", capitolRedirect,
+		"--token-endpoint-auth-method", "client_secret_post",
+		"--skip-consent",
+	)
+	cmdCapitol.Stdout = os.Stdout
+	cmdCapitol.Stderr = os.Stderr
+
+	if err := cmdCapitol.Run(); err != nil {
+		return fmt.Errorf("failed to create aurion_capitol OAuth2 client: %w", err)
+	}
+
+	if err := os.WriteFile(markerFile, []byte("configured"), 0644); err != nil {
+		log.Printf("[hydra] Warning: failed to write Capitol configuration marker file: %v", err)
+	}
+
+	log.Println("[hydra] OAuth2 Capitol client configured successfully.")
+	return nil
+}

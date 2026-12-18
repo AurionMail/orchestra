@@ -39,6 +39,7 @@ func NewProxy(cfg Config, embedFS embed.FS) (*ServiceProxy, error) {
 		"sand":       "http://127.0.0.1:3010",
 		"sso":        "http://127.0.0.1:3030",
 		"web":        "http://127.0.0.1:3000",
+		"admin":      "http://127.0.0.1:4000",
 	}
 
 	// 2. Instantiate Reverse Proxies with native WebSocket support

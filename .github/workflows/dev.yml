@@ -38,7 +38,7 @@ jobs:
       - name: Create internal assets structure
         run: |
           mkdir -p internal/assets/bridges
-          mkdir -p internal/assets/assets/apps/{sso,cryptpad,webmail}
+          mkdir -p internal/assets/assets/apps/{sso,cryptpad,webmail,capitol}
 
       # ------------------------------------------------------------------------
       # 2. DOWNLOAD PORTABLE NODE.JS BINARY (ENCAPSULATED RUNTIME)
@@ -100,6 +100,13 @@ jobs:
           curl -fL "https://github.com/AurionMail/sso/releases/download/dev/aurion-sso.zip" -o sso.zip
           unzip -q sso.zip -d internal/assets/assets/apps/sso
           rm sso.zip
+
+      - name: Download Capitol Bundle (dev)
+        run: |
+          echo "Downloading Capitol (dev)..."
+          curl -fL "https://github.com/AurionMail/capitol/releases/download/dev/aurion-capitol.zip" -o capitol.zip
+          unzip -q capitol.zip -d internal/assets/assets/apps/capitol
+          rm capitol.zip
 
       - name: Download CryptPad Bundle (dev from AurionMail/docs release)
         run: |
