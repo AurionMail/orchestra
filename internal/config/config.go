@@ -153,8 +153,8 @@ ttl:
   authentication_session: %sh
 
 log:
-	level: %s
-	leak_sensitive_values: %s
+  level: %s
+  leak_sensitive_values: %s
 
 oidc:
   subject_identifiers:
