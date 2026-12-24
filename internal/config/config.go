@@ -408,6 +408,7 @@ func (c *Config) GetSSOEnv() map[string]string {
 		"LDAP_ADMIN_BIND_DN":                      getOrDefault(c.Raw, "LDAP_ADMIN_BIND_DN", "uid=admin,ou=people,dc=example,dc=org"),
 		"LDAP_ADMIN_BIND_PASSWORD":                getOrDefault(c.Raw, "LDAP_ADMIN_BIND_PASSWORD", "password"),
 		"ALLOW_REGISTERING_WITH_VALIDATION_CHAIN": getOrDefault(c.Raw, "ALLOW_REGISTERING_WITH_VALIDATION_CHAIN", "false"),
+		"RESERVED_NAMES_LIST_FILE_PATH":           getOrDefault(c.Raw, "RESERVED_NAMES_LIST_FILE_PATH", filepath.Join(c.DataDir, "storage", "reserved_names.txt")),
 	}
 }
 
@@ -490,27 +491,28 @@ func (c *Config) GetAdminEnv() map[string]string {
 	defaultDnPattern := fmt.Sprintf("ou=people,%s", strings.Join(dcParts, ","))
 	defaultAdminDnPattern := fmt.Sprintf("uid=admin,ou=people,%s", strings.Join(dcParts, ","))
 	return map[string]string{
-		"PORT":                "4000",
-		"HOSTNAME":            "0.0.0.0",
-		"NODE_ENV":            "production",
-		"LDAP_URL":            getOrDefault(c.Raw, "LDAP_URL", "ldap://127.0.0.1:3890"),
-		"LDAP_USERS_DN":       getOrDefault(c.Raw, "LDAP_USER_DN_PATTERN", defaultDnPattern),
-		"LDAP_BIND_DN":        getOrDefault(c.Raw, "LDAP_ADMIN_BIND_DN", defaultAdminDnPattern),                       //mandatory
-		"LDAP_BIND_PASSWORD":  getOrDefault(c.Raw, "LDAP_ADMIN_BIND_PASSWORD", "set_LDAP_ADMIN_BIND_PASSWORD_please"), //mandatory
-		"OIDC_ISSUER":         getOrDefault(c.Raw, "CAPITOL_OIDC_ISSUER_URL", fmt.Sprintf("https://oauth.%s", c.Domain)),
-		"OIDC_CLIENT_ID":      getOrDefault(c.Raw, "CAPITOL_OIDC_CLIENT_ID", "aurion_capitol"),
-		"OIDC_CLIENT_SECRET":  getOrDefault(c.Raw, "CAPITOL_OAUTH_CLIENT_SECRET", ""), //mandatory
-		"OIDC_REDIRECT_URI":   getOrDefault(c.Raw, "CAPITOL_OIDC_REDIRECT_URI", fmt.Sprintf("https://admin.%s/api/auth/callback", c.Domain)),
-		"OIDC_USERNAME_CLAIM": getOrDefault(c.Raw, "CAPITOL_OIDC_USERNAME_CLAIM", "sub"),
-		"APP_SESSION_SECRET":  getOrDefault(c.Raw, "CAPITOL_APP_SESSION_SECRET", "default_session_secret"), //mandatory
-		"CRYPTPAD_DATA_DIR":   filepath.Join(c.DataDir, "storage", "cryptpad"),
-		"CRYPTPAD_DOMAIN":     fmt.Sprintf("pad.%s", c.Domain),
-		"WEBMAIL_DOMAIN":      fmt.Sprintf("web.%s", c.Domain),
-		"STALWART_JMAP_URL":   getOrDefault(c.Raw, "STALWART_URL", ""),
-		"STALWART_JMAP_TOKEN": getOrDefault(c.Raw, "STALWART_JMAP_TOKEN", ""),
-		"INTERNAL_API_URL":    fmt.Sprintf("https://api.%s", c.Domain),
-		"INTERNAL_SECRET":     getOrDefault(c.Raw, "AURION_API_INTERNAL_SECRET", "default_internal_secret"),
-		"DEBUG":               getOrDefault(c.Raw, "DEBUG", "false"),
+		"PORT":                          "4000",
+		"HOSTNAME":                      "0.0.0.0",
+		"NODE_ENV":                      "production",
+		"LDAP_URL":                      getOrDefault(c.Raw, "LDAP_URL", "ldap://127.0.0.1:3890"),
+		"LDAP_USERS_DN":                 getOrDefault(c.Raw, "LDAP_USER_DN_PATTERN", defaultDnPattern),
+		"LDAP_BIND_DN":                  getOrDefault(c.Raw, "LDAP_ADMIN_BIND_DN", defaultAdminDnPattern),                       //mandatory
+		"LDAP_BIND_PASSWORD":            getOrDefault(c.Raw, "LDAP_ADMIN_BIND_PASSWORD", "set_LDAP_ADMIN_BIND_PASSWORD_please"), //mandatory
+		"OIDC_ISSUER":                   getOrDefault(c.Raw, "CAPITOL_OIDC_ISSUER_URL", fmt.Sprintf("https://oauth.%s", c.Domain)),
+		"OIDC_CLIENT_ID":                getOrDefault(c.Raw, "CAPITOL_OIDC_CLIENT_ID", "aurion_capitol"),
+		"OIDC_CLIENT_SECRET":            getOrDefault(c.Raw, "CAPITOL_OAUTH_CLIENT_SECRET", ""), //mandatory
+		"OIDC_REDIRECT_URI":             getOrDefault(c.Raw, "CAPITOL_OIDC_REDIRECT_URI", fmt.Sprintf("https://admin.%s/api/auth/callback", c.Domain)),
+		"OIDC_USERNAME_CLAIM":           getOrDefault(c.Raw, "CAPITOL_OIDC_USERNAME_CLAIM", "sub"),
+		"APP_SESSION_SECRET":            getOrDefault(c.Raw, "CAPITOL_APP_SESSION_SECRET", "default_session_secret"), //mandatory
+		"CRYPTPAD_DATA_DIR":             filepath.Join(c.DataDir, "storage", "cryptpad"),
+		"CRYPTPAD_DOMAIN":               fmt.Sprintf("pad.%s", c.Domain),
+		"WEBMAIL_DOMAIN":                fmt.Sprintf("web.%s", c.Domain),
+		"STALWART_JMAP_URL":             getOrDefault(c.Raw, "STALWART_URL", ""),
+		"STALWART_JMAP_TOKEN":           getOrDefault(c.Raw, "STALWART_JMAP_TOKEN", ""),
+		"INTERNAL_API_URL":              fmt.Sprintf("https://api.%s", c.Domain),
+		"INTERNAL_SECRET":               getOrDefault(c.Raw, "AURION_API_INTERNAL_SECRET", "default_internal_secret"),
+		"DEBUG":                         getOrDefault(c.Raw, "DEBUG", "false"),
+		"RESERVED_NAMES_LIST_FILE_PATH": getOrDefault(c.Raw, "RESERVED_NAMES_LIST_FILE_PATH", filepath.Join(c.DataDir, "storage", "reserved_names.txt")),
 	}
 }
 
