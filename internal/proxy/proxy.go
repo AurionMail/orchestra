@@ -147,12 +147,12 @@ func (sp *ServiceProxy) handleCryptpadRoutes(w http.ResponseWriter, r *http.Requ
 		sp.serveBridge(w, "cryptpad_main", csp)
 		return
 	}
-	if r.URL.Path == "/cryptpad_sdk_proxy/index.html" {
+	if r.URL.Path == "/cryptpad_sdk_proxy.html" {
 		csp := fmt.Sprintf("frame-ancestors https://web.%s https://sso.%s", sp.domain, sp.domain)
 		sp.serveBridge(w, "sdk_proxy_index", csp)
 		return
 	}
-	if r.URL.Path == "/cryptpad_sdk_proxy/cryptpad-browser-sdk.js" {
+	if r.URL.Path == "/cryptpad-browser-sdk.js" {
 		csp := fmt.Sprintf("frame-ancestors https://web.%s https://sso.%s", sp.domain, sp.domain)
 		sp.serveBridge(w, "sdk_proxy_js", csp)
 		return
