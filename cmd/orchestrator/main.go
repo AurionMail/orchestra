@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime/debug"
 	"syscall"
 	"time"
 
@@ -23,8 +24,17 @@ func main() {
 	envPathFlag := flag.String("env", ".env", "Path to the central .env configuration file")
 	flag.Parse()
 
+	mode := "all"
+	if flag.NArg() > 0 {
+		mode = flag.Arg(0)
+	}
+
+	if mode != "all" && mode != "extract" && mode != "launch" {
+		log.Fatalf("[main] Unknown command %q. Usage: %s [-env path] [extract|launch]", mode, os.Args[0])
+	}
+
 	log.Println("==================================================")
-	log.Println("     Starting Aurion Orchestrator Binary          ")
+	log.Printf("   Starting Aurion Orchestrator (mode: %s)      ", mode)
 	log.Println("==================================================")
 
 	// 1. Load Central Configuration
@@ -40,43 +50,66 @@ func main() {
 		log.Fatalf("[main] Failed to initialize process manager: %v", err)
 	}
 
-	// 3. Unpack Embedded Assets (Node runtime, app bundles, binaries) to DATA_DIR/runtime
+	// Step 1 : Extraction + Migrations + Configs
+	if mode == "all" || mode == "extract" {
+		if err := runExtractAndMigrate(mngr, cfg); err != nil {
+			log.Fatalf("[main] Extract/Migrate phase failed: %v", err)
+		}
+		if mode == "extract" {
+			log.Println("[main] Extraction and migrations completed cleanly.")
+			return
+		}
+		// Libère immédiatement la mémoire allouée par l'extraction avant de lancer les processus
+		debug.FreeOSMemory()
+	}
+
+	// Step 2 : services + Reverse Proxy
+	runLaunch(mngr, cfg)
+}
+
+func runExtractAndMigrate(mngr *runner.Manager, cfg *config.Config) error {
+	// 1. Unpack Embedded Assets (streaming, sans charger les gros fichiers en RAM)
 	if err := mngr.ExtractEmbeddedFS(assets.RuntimeFS, "assets"); err != nil {
-		log.Fatalf("[main] Failed to extract runtime assets: %v", err)
+		return fmt.Errorf("failed to extract runtime assets: %w", err)
 	}
 
+	// 2. Extract Webmail (streaming depuis embed.FS)
 	webmailDir := filepath.Join(mngr.GetRuntimePath("apps"), "webmail")
-
 	if err := config.EnsureWebmailExtracted(webmailDir); err != nil {
-		log.Fatalf("[main] Failed to extract webmail tar: %v", err)
+		return fmt.Errorf("failed to extract webmail tar: %w", err)
 	}
 
-	// 3b. Generate Hydra YAML config
+	// 3. Generate Hydra YAML config & run Hydra migrations
 	hydraYamlPath := filepath.Join(mngr.GetRuntimePath(""), "hydra.yml")
 	if err := cfg.WriteHydraConfigFile(hydraYamlPath); err != nil {
-		log.Fatalf("[main] Failed to write hydra.yml: %v", err)
+		return fmt.Errorf("failed to write hydra.yml: %w", err)
 	}
 
 	hydraBin := mngr.GetRuntimePath("hydra")
 	if err := config.EnsureHydraMigrated(hydraBin, hydraYamlPath, cfg.DataDir); err != nil {
-		log.Fatalf("[main] Failed to run Hydra migrations: %v", err)
+		return fmt.Errorf("failed to run Hydra migrations: %w", err)
 	}
 
+	// 4. Run Core-API migrations
 	if err := config.EnsureCoreAPIMigrated(cfg.DataDir, mngr.GetRuntimePath(""), cfg.GetCoreAPIDSN()); err != nil {
-		log.Fatalf("[main] Failed to run Core-API migrations: %v", err)
+		return fmt.Errorf("failed to run Core-API migrations: %w", err)
 	}
 
+	// 5. Extract CryptPad & setup configs
 	cryptpadDir := filepath.Join(mngr.GetRuntimePath("apps"), "cryptpad")
-
 	if err := config.EnsureCryptpadExtracted(cryptpadDir, filepath.Join(cfg.DataDir, "storage", "cryptpad")); err != nil {
-		log.Fatalf("[main] Failed to extract CryptPad zip: %v", err)
+		return fmt.Errorf("failed to extract CryptPad zip: %w", err)
 	}
 
 	if err := cfg.SetupCryptpadConfigs(cryptpadDir); err != nil {
-		log.Fatalf("[main] Failed to setup CryptPad configs: %v", err)
+		return fmt.Errorf("failed to setup CryptPad configs: %w", err)
 	}
 
-	// 4. Initialize Internal Reverse Proxy
+	return nil
+}
+
+func runLaunch(mngr *runner.Manager, cfg *config.Config) {
+	// 1. Initialize Internal Reverse Proxy
 	revProxy, err := proxy.NewProxy(proxy.Config{
 		Domain: cfg.Domain,
 	}, assets.BridgeTemplatesFS)
@@ -84,17 +117,20 @@ func main() {
 		log.Fatalf("[main] Failed to initialize reverse proxy: %v", err)
 	}
 
-	// 5. Create Root Context with OS Signal Cancellation
+	// 2. Create Root Context with OS Signal Cancellation
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	// 6. Define and Launch Sub-Services
+	// 3. Define and Launch Sub-Services
 	nodeBin := mngr.GetRuntimePath("node")
 	appsDir := mngr.GetRuntimePath("apps")
+	hydraBin := mngr.GetRuntimePath("hydra")
+	hydraYamlPath := filepath.Join(mngr.GetRuntimePath(""), "hydra.yml")
+	cryptpadDir := filepath.Join(appsDir, "cryptpad")
 
 	hydraSvc := runner.ServiceConfig{
 		Name:       "hydra",
-		Executable: mngr.GetRuntimePath("hydra"),
+		Executable: hydraBin,
 		Args:       []string{"serve", "all", "-c", hydraYamlPath},
 		WorkDir:    mngr.GetRuntimePath(""),
 		Env:        map[string]string{},
@@ -159,7 +195,7 @@ func main() {
 		}
 	}
 
-	// 7. Configure HTTP Reverse Proxy Server
+	// 4. Configure HTTP Reverse Proxy Server
 	serverAddr := fmt.Sprintf("%s:%s", cfg.Host, cfg.Port)
 	server := &http.Server{
 		Addr:         serverAddr,
@@ -169,7 +205,7 @@ func main() {
 		IdleTimeout:  120 * time.Second,
 	}
 
-	// 8. Listen for OS Shutdown Signals
+	// 5. Listen for OS Shutdown Signals
 	shutdownSig := make(chan os.Signal, 1)
 	signal.Notify(shutdownSig, syscall.SIGINT, syscall.SIGTERM)
 
@@ -184,17 +220,14 @@ func main() {
 	sig := <-shutdownSig
 	log.Printf("[main] Received signal %v. Initiating graceful shutdown...", sig)
 
-	// 9. Graceful Shutdown Sequence
+	// 6. Graceful Shutdown Sequence
 	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer shutdownCancel()
 
-	// Stop HTTP Proxy Server
 	if err := server.Shutdown(shutdownCtx); err != nil {
 		log.Printf("[main] Error shutting down HTTP server: %v", err)
 	}
 
-	// Stop All Child Sub-Processes
 	mngr.StopAll(5 * time.Second)
-
 	log.Println("[main] Aurion Orchestrator stopped cleanly.")
 }

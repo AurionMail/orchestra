@@ -2,7 +2,6 @@ package config
 
 import (
 	"archive/tar"
-	"bytes"
 	"compress/gzip"
 	"fmt"
 	"io"
@@ -18,12 +17,13 @@ func EnsureWebmailExtracted(destDir string) error {
 		return fmt.Errorf("failed to create webmail dir: %w", err)
 	}
 
-	tarData, err := assets.WebmailTar.ReadFile("assets/apps/webmail.tar.gz")
+	tarFile, err := assets.WebmailTar.Open("assets/apps/webmail.tar.gz")
 	if err != nil {
-		return fmt.Errorf("failed to read embedded webmail.tar.gz: %w", err)
+		return fmt.Errorf("failed to open embedded webmail.tar.gz: %w", err)
 	}
+	defer tarFile.Close()
 
-	gzReader, err := gzip.NewReader(bytes.NewReader(tarData))
+	gzReader, err := gzip.NewReader(tarFile)
 	if err != nil {
 		return fmt.Errorf("failed to create gzip reader: %w", err)
 	}
@@ -43,7 +43,7 @@ func EnsureWebmailExtracted(destDir string) error {
 		cleanName := filepath.Clean(header.Name)
 
 		parts := strings.Split(cleanName, string(os.PathSeparator))
-		if len(parts) > 1 && (parts[0] == "bulwark-standalone") {
+		if len(parts) > 1 && parts[0] == "bulwark-standalone" {
 			cleanName = filepath.Join(parts[1:]...)
 		}
 		if cleanName == "" || cleanName == "." {
@@ -73,7 +73,9 @@ func EnsureWebmailExtracted(destDir string) error {
 				dstFile.Close()
 				return err
 			}
-			dstFile.Close()
+			if err := dstFile.Close(); err != nil {
+				return err
+			}
 
 		case tar.TypeSymlink:
 			if err := os.MkdirAll(filepath.Dir(filePath), 0755); err != nil {

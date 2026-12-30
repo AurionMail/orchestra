@@ -67,16 +67,22 @@ func (m *Manager) ExtractEmbeddedFS(embedFS embed.FS, targetSubDir string) error
 			return err
 		}
 
+		// Évite d'extraire inutilement les archives sur le disque (elles sont extraites en streaming ailleurs)
+		if relPath == filepath.Join("apps", "cryptpad.zip") || relPath == filepath.Join("apps", "webmail.tar.gz") {
+			return nil
+		}
+
 		outPath := filepath.Join(m.runtimeDir, relPath)
 
 		if d.IsDir() {
 			return os.MkdirAll(outPath, 0755)
 		}
 
-		data, err := embedFS.ReadFile(path)
+		srcFile, err := embedFS.Open(path)
 		if err != nil {
-			return fmt.Errorf("failed to read embedded file %s: %w", path, err)
+			return fmt.Errorf("failed to open embedded file %s: %w", path, err)
 		}
+		defer srcFile.Close()
 
 		// Preserve executable permissions for binary files
 		mode := fs.FileMode(0644)
@@ -84,11 +90,17 @@ func (m *Manager) ExtractEmbeddedFS(embedFS embed.FS, targetSubDir string) error
 			mode = 0755
 		}
 
-		if err := os.WriteFile(outPath, data, mode); err != nil {
+		dstFile, err := os.OpenFile(outPath, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, mode)
+		if err != nil {
+			return fmt.Errorf("failed to create file %s: %w", outPath, err)
+		}
+
+		if _, err := io.Copy(dstFile, srcFile); err != nil {
+			dstFile.Close()
 			return fmt.Errorf("failed to write file %s: %w", outPath, err)
 		}
 
-		return nil
+		return dstFile.Close()
 	})
 }
 
