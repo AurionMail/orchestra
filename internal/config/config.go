@@ -460,6 +460,7 @@ func (c *Config) GetCoreAPIEnv() map[string]string {
 		"CRYPTPAD_DATA_DIR":   filepath.Join(c.DataDir, "storage", "cryptpad"),
 		"MAIL_DOMAIN":         getOrDefault(c.Raw, "MAIL_DOMAIN", c.Domain),
 		"SESSION_TIME":        c.SessionTime,
+		"MAX_DISK_QUOTA":      getOrDefault(c.Raw, "STALWART_MAX_DISK_QUOTA", "0"), // 1GB default
 	}
 }
 
