@@ -77,6 +77,8 @@ func (sp *ServiceProxy) loadBridges(embedFS embed.FS) error {
 		"cryptpad_sandbox": "bridges/cryptpad_sandbox_bridge.html",
 		"sso":              "bridges/sso_bridge.html",
 		"webmail":          "bridges/webmail_bridge.html",
+		"sdk_proxy_index":  "bridges/cryptpad_sdk_proxy.html",
+		"sdk_proxy_js":     "bridges/cryptpad-browser-sdk.js",
 	}
 
 	for key, path := range bridgeFiles {
@@ -143,6 +145,16 @@ func (sp *ServiceProxy) handleCryptpadRoutes(w http.ResponseWriter, r *http.Requ
 	if r.URL.Path == "/bridge-minimal.html" {
 		csp := fmt.Sprintf("frame-ancestors https://web.%s https://sso.%s", sp.domain, sp.domain)
 		sp.serveBridge(w, "cryptpad_main", csp)
+		return
+	}
+	if r.URL.Path == "/cryptpad_sdk_proxy.html" {
+		csp := fmt.Sprintf("frame-ancestors https://web.%s https://sso.%s", sp.domain, sp.domain)
+		sp.serveBridge(w, "sdk_proxy_index", csp)
+		return
+	}
+	if r.URL.Path == "/cryptpad-browser-sdk.js" {
+		csp := fmt.Sprintf("frame-ancestors https://web.%s https://sso.%s", sp.domain, sp.domain)
+		sp.serveBridge(w, "sdk_proxy_js", csp)
 		return
 	}
 

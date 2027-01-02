@@ -7,7 +7,7 @@ import (
 // BridgeTemplatesFS embeds the HTML bridge template files.
 // These files are hydrated with runtime domain names and served by internal/proxy.
 //
-//go:embed bridges/*.html
+//go:embed bridges/*.js bridges/*.html
 var BridgeTemplatesFS embed.FS
 
 //go:embed assets/apps/cryptpad.zip

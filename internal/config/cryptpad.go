@@ -2,7 +2,6 @@ package config
 
 import (
 	"archive/zip"
-	"bytes"
 	"fmt"
 	"io"
 	"os"
@@ -42,12 +41,23 @@ func EnsureCryptpadExtracted(destDir string, dataDir string) error {
 		return fmt.Errorf("failed to create cryptpad dir: %w", err)
 	}
 
-	zipData, err := assets.CryptpadZip.ReadFile("assets/apps/cryptpad.zip")
+	zipFile, err := assets.CryptpadZip.Open("assets/apps/cryptpad.zip")
 	if err != nil {
-		return fmt.Errorf("failed to read embedded cryptpad.zip: %w", err)
+		return fmt.Errorf("failed to open embedded cryptpad.zip: %w", err)
+	}
+	defer zipFile.Close()
+
+	info, err := zipFile.Stat()
+	if err != nil {
+		return fmt.Errorf("failed to stat embedded cryptpad.zip: %w", err)
 	}
 
-	zipReader, err := zip.NewReader(bytes.NewReader(zipData), int64(len(zipData)))
+	readerAt, ok := zipFile.(io.ReaderAt)
+	if !ok {
+		return fmt.Errorf("embedded cryptpad.zip does not implement io.ReaderAt")
+	}
+
+	zipReader, err := zip.NewReader(readerAt, info.Size())
 	if err != nil {
 		return fmt.Errorf("failed to open cryptpad.zip: %w", err)
 	}
@@ -61,7 +71,7 @@ func EnsureCryptpadExtracted(destDir string, dataDir string) error {
 		}
 
 		filePath := filepath.Join(destDir, cleanName)
-		if !filepath.HasPrefix(filePath, filepath.Clean(destDir)+string(os.PathSeparator)) && filePath != destDir {
+		if !strings.HasPrefix(filePath, filepath.Clean(destDir)+string(os.PathSeparator)) && filePath != destDir {
 			return fmt.Errorf("illegal file path in zip: %s", file.Name)
 		}
 
@@ -89,15 +99,14 @@ func EnsureCryptpadExtracted(destDir string, dataDir string) error {
 
 		_, err = io.Copy(dstFile, srcFile)
 		srcFile.Close()
-		dstFile.Close()
+		closeErr := dstFile.Close()
 		if err != nil {
 			return err
 		}
+		if closeErr != nil {
+			return closeErr
+		}
 	}
 
-	if err := ensureSymlink(); err != nil {
-		return err
-	}
-
-	return nil
+	return ensureSymlink()
 }
